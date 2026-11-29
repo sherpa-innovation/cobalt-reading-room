@@ -8,7 +8,7 @@ another repository of the Organization before the Knowledge Run produced the ful
 
 ### Provides
 
-- `?` (library): `reading_room.worklist` waiting-time functions (`waiting_time`, `is_overdue`) and
+- `?` (interface): `reading_room.worklist` waiting-time functions (`waiting_time`, `is_overdue`) and
   per-priority target constants (`STAT_TARGET`, `URGENT_TARGET`, `ROUTINE_TARGET`), for the worklist-screen
   repository to compute and display, for each study `ordered()` returns, how long it has waited and whether
   it is overdue for its priority; paths: `src/reading_room/worklist.py` [cite: src/reading_room/worklist.py]
