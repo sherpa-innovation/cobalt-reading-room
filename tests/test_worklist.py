@@ -2,7 +2,18 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from reading_room.worklist import CLAIM_TIMEOUT, Priority, Study, claim, ordered
+from reading_room.worklist import (
+    CLAIM_TIMEOUT,
+    ROUTINE_TARGET,
+    STAT_TARGET,
+    URGENT_TARGET,
+    Priority,
+    Study,
+    claim,
+    is_overdue,
+    ordered,
+    waiting_time,
+)
 
 NOW = datetime(2026, 11, 27, 9, 0)
 
@@ -36,3 +47,56 @@ def test_another_radiologists_live_claim_is_refused():
 def test_a_claim_needs_a_radiologist():
     with pytest.raises(ValueError):
         claim(_study("A"), " ", NOW)
+
+
+def test_fixed_per_priority_targets_exist_beside_claim_timeout_ac1():
+    assert STAT_TARGET == timedelta(minutes=30)
+    assert URGENT_TARGET == timedelta(hours=2)
+    assert ROUTINE_TARGET == timedelta(hours=24)
+
+
+def test_waiting_time_is_now_minus_received_at_ac2():
+    assert waiting_time(_study("A", minutes_ago=10), NOW) == timedelta(minutes=10)
+
+
+def test_stat_is_overdue_before_at_and_after_its_target_ac3_ac6():
+    not_yet = _study("A", Priority.STAT, minutes_ago=29)
+    at_target = _study("B", Priority.STAT, minutes_ago=30)
+    past_target = _study("C", Priority.STAT, minutes_ago=31)
+    assert is_overdue(not_yet, NOW) is False
+    assert is_overdue(at_target, NOW) is True
+    assert is_overdue(past_target, NOW) is True
+
+
+def test_urgent_is_overdue_before_at_and_after_its_target_ac3_ac6():
+    not_yet = _study("A", Priority.URGENT, minutes_ago=119)
+    at_target = _study("B", Priority.URGENT, minutes_ago=120)
+    past_target = _study("C", Priority.URGENT, minutes_ago=121)
+    assert is_overdue(not_yet, NOW) is False
+    assert is_overdue(at_target, NOW) is True
+    assert is_overdue(past_target, NOW) is True
+
+
+def test_routine_is_overdue_before_at_and_after_its_target_ac3_ac6():
+    not_yet = _study("A", Priority.ROUTINE, minutes_ago=1439)
+    at_target = _study("B", Priority.ROUTINE, minutes_ago=1440)
+    past_target = _study("C", Priority.ROUTINE, minutes_ago=1441)
+    assert is_overdue(not_yet, NOW) is False
+    assert is_overdue(at_target, NOW) is True
+    assert is_overdue(past_target, NOW) is True
+
+
+def test_a_live_claim_never_reaches_waiting_time_or_is_overdue_ac4():
+    live_claim = _study(
+        "A",
+        Priority.ROUTINE,
+        minutes_ago=1441,
+        claimed_by="dr-lee",
+        claimed_at=NOW - timedelta(minutes=5),
+    )
+    # ordered()'s existing filter (unchanged by this requirement) excludes the live claim.
+    assert [s.accession for s in ordered([live_claim], NOW)] == []
+    # waiting_time/is_overdue add no filtering of their own: called directly, they still
+    # compute, rather than silently refusing a live-claim study.
+    assert waiting_time(live_claim, NOW) == timedelta(minutes=1441)
+    assert is_overdue(live_claim, NOW) is True
