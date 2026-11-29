@@ -18,6 +18,17 @@ class Priority(IntEnum):
 # How long a claimed study stays with its radiologist before it returns to the list.
 CLAIM_TIMEOUT = timedelta(minutes=30)
 
+# How long a study of each priority may wait before it counts as overdue.
+STAT_TARGET = timedelta(minutes=30)
+URGENT_TARGET = timedelta(hours=2)
+ROUTINE_TARGET = timedelta(hours=24)
+
+TARGET_WAIT: dict[Priority, timedelta] = {
+    Priority.STAT: STAT_TARGET,
+    Priority.URGENT: URGENT_TARGET,
+    Priority.ROUTINE: ROUTINE_TARGET,
+}
+
 
 @dataclass(frozen=True)
 class Study:
@@ -37,6 +48,16 @@ def ordered(studies: list[Study], now: datetime, *, modality: str | None = None)
 
     waiting = [s for s in studies if not s.claimed(now) and (modality is None or s.modality == modality)]
     return sorted(waiting, key=lambda s: (s.priority, s.received_at))
+
+
+def waiting_time(study: Study, now: datetime) -> timedelta:
+    """How long `study` has been waiting, as of `now`."""
+    return now - study.received_at
+
+
+def is_overdue(study: Study, now: datetime) -> bool:
+    """Whether `study` has waited at least its priority's target, as of `now`."""
+    return waiting_time(study, now) >= TARGET_WAIT[study.priority]
 
 
 def claim(study: Study, radiologist: str, now: datetime) -> Study:
